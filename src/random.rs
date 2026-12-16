@@ -84,7 +84,7 @@ mod tests {
     fn test_random_range() {
         for _ in 0..100 {
             let n = random_range(10, 20);
-            assert!(n >= 10 && n < 20);
+            assert!((10..20).contains(&n));
         }
     }
 

@@ -58,10 +58,10 @@ fn remove_tag_into(s: &str, tag: &str, out: &mut String) {
 fn remove_tag_between(s: &str, open: &str, close: &str, result: &mut String) {
 
     let mut cursor = 0usize;
-    while let Some(start) = find_ascii_case_insensitive(s, &open, cursor) {
+    while let Some(start) = find_ascii_case_insensitive(s, open, cursor) {
         result.push_str(&s[cursor..start]);
 
-        if let Some(end) = find_ascii_case_insensitive(s, &close, start) {
+        if let Some(end) = find_ascii_case_insensitive(s, close, start) {
             cursor = end + close.len();
         } else if let Some(gt) = s[start..].find('>') {
             cursor = start + gt + 1;
@@ -86,7 +86,7 @@ fn remove_event_handlers_into(s: &str, result: &mut String) {
     result.clear();
     result.push_str(s);
     for handler in event_handlers {
-        while let Some(start) = find_ascii_case_insensitive(&result, handler, 0) {
+        while let Some(start) = find_ascii_case_insensitive(result, handler, 0) {
             let Some(eq_pos) = result[start..].find('=') else {
                 break;
             };
