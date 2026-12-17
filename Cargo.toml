@@ -6,6 +6,8 @@ authors = ["Meshack Bahati Ouma <bahatikylemeshack@gmail.com>"]
 description = "Security utilities for Toxi (CSRF, XSS protection, encryption)"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toxi-rs/toxi-security"
+homepage = "https://rust-toxi.dev"
+documentation = "https://rust-toxi.dev/docs/toxi-security"
 keywords = ["security", "csrf", "xss", "encryption", "web"]
 categories = ["web-programming", "cryptography"]
 
