@@ -1,6 +1,33 @@
-//! HTML sanitization utilities
+//! HTML sanitizing and escaping.
+//!
+//! [`sanitize_html`] and [`strip_tags`] run on [`ammonia`], which parses with
+//! html5ever, the same parser Servo uses. That matters more than the
+//! allowlist: a sanitizer that scans text with string matching sees a
+//! different document than the browser does when it reparses the output, and
+//! every mutation XSS lives in that gap.
+//!
+//! Before 4.0.0 both functions were hand written string passes. They were
+//! bypassable and, worse, could assemble a payload out of input that did not
+//! contain one. See the changelog.
 
-/// Escape HTML special characters (prevents XSS)
+use ammonia::Builder;
+use std::sync::OnceLock;
+
+/// Escape the five HTML special characters.
+///
+/// Safe for text between tags and for a value inside a `"` or `'` quoted
+/// attribute. Nothing else.
+///
+/// It is **not** enough for:
+///
+/// - an unquoted attribute, where a space is all an attacker needs:
+///   `<a href=VALUE>` with `x onmouseover=alert(1)` still breaks out
+/// - a URL attribute, where `javascript:alert(1)` contains nothing to escape
+/// - anything inside `<script>`, `<style>` or an event handler, which are
+///   JavaScript and CSS contexts, not HTML ones
+///
+/// Escaping twice gives you visible `&amp;lt;`, so escape at the point of
+/// output and only there.
 #[must_use]
 pub fn escape_html(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -10,161 +37,60 @@ pub fn escape_html(s: &str) -> String {
         .replace('\'', "&#x27;")
 }
 
-/// Sanitize HTML by removing dangerous tags and attributes
-/// This is a basic implementation - for production use consider
-/// a dedicated library like ammonia
+/// Sanitize untrusted HTML down to a safe fragment, keeping formatting.
 ///
-/// The passes below reuse two alternating buffers instead of allocating
-/// a fresh `String` per pass. Matching logic is unchanged; only the
-/// allocation pattern differs, so sanitization behavior is preserved.
+/// Use this for user submitted HTML you want to render as HTML. If you only
+/// want the words, use [`strip_tags`]. If you are putting a value into an
+/// attribute or into text, use [`escape_html`].
+///
+/// What survives, which is ammonia's default allowlist:
+///
+/// - common formatting, lists, tables, `<img>`, `<a>`, headings, `<div>` and
+///   `<span>`
+/// - `href` and `src`, when the scheme is one of http, https, mailto, tel and
+///   a short list of other non scripting schemes
+/// - `lang` and `title` on anything, plus a per tag attribute list
+///
+/// What does not:
+///
+/// - `<script>`, `<style>`, `<iframe>`, `<object>`, `<embed>`, `<form>`,
+///   `<svg>`, `<math>` and everything else off the list. For `<script>` and
+///   `<style>` the text inside goes too; for the rest the text is kept and
+///   the tag dropped
+/// - every `on*` handler, because the allowlist names what is permitted
+///   rather than guessing at what is dangerous
+/// - `javascript:`, `vbscript:` and `data:` URLs, however they are spelled,
+///   since the URL is parsed before the scheme is checked
+/// - HTML comments
+///
+/// Links come back with `rel="noopener noreferrer"`. Relative URLs are passed
+/// through unchanged, so if you render user HTML on a page where a relative
+/// link means something, resolve it yourself first.
+///
+/// This is deliberately not configurable. If you need a different allowlist,
+/// depend on `ammonia` directly and build one; wrapping it here would only
+/// add a second thing to keep correct.
 #[must_use]
 pub fn sanitize_html(s: &str) -> String {
-    // Tag patterns are built once; the previous form rebuilt them on
-    // every pass through `format!` inside `remove_tag`.
-    const TAGS: [&str; 6] = ["script", "style", "iframe", "object", "embed", "form"];
-
-    let mut current = s.to_string();
-    let mut next = String::with_capacity(s.len());
-
-    for tag in TAGS {
-        next.clear();
-        remove_tag_into(&current, tag, &mut next);
-        std::mem::swap(&mut current, &mut next);
-    }
-
-    next.clear();
-    remove_event_handlers_into(&current, &mut next);
-    std::mem::swap(&mut current, &mut next);
-
-    // Two scheme strips ping-pong across the same buffers; no wrapper
-    // allocation remains between them.
-    next.clear();
-    replace_ascii_case_insensitive_into(&current, "javascript:", "", &mut next);
-    std::mem::swap(&mut current, &mut next);
-
-    next.clear();
-    replace_ascii_case_insensitive_into(&current, "vbscript:", "", &mut next);
-    std::mem::swap(&mut current, &mut next);
-
-    current
+    ammonia::clean(s)
 }
 
-fn remove_tag_into(s: &str, tag: &str, out: &mut String) {
-    let open = format!("<{}", tag);
-    let close = format!("</{}>", tag);
-    remove_tag_between(s, &open, &close, out);
-}
-
-fn remove_tag_between(s: &str, open: &str, close: &str, result: &mut String) {
-
-    let mut cursor = 0usize;
-    while let Some(start) = find_ascii_case_insensitive(s, open, cursor) {
-        result.push_str(&s[cursor..start]);
-
-        if let Some(end) = find_ascii_case_insensitive(s, close, start) {
-            cursor = end + close.len();
-        } else if let Some(gt) = s[start..].find('>') {
-            cursor = start + gt + 1;
-        } else {
-            cursor = s.len();
-        }
-    }
-    result.push_str(&s[cursor..]);
-}
-
-/// Same matching loop as `remove_event_handlers`, writing into a reused
-/// buffer instead of cloning the input first.
-fn remove_event_handlers_into(s: &str, result: &mut String) {
-    let event_handlers = [
-        "onclick", "onload", "onerror", "onmouseover", "onmouseout",
-        "onfocus", "onblur", "onsubmit", "onchange", "onkeyup",
-        "onkeydown", "onkeypress",
-    ];
-
-    // Seed the working buffer with the input; the loop below is
-    // unchanged from the previous clone-then-edit form.
-    result.clear();
-    result.push_str(s);
-    for handler in event_handlers {
-        while let Some(start) = find_ascii_case_insensitive(result, handler, 0) {
-            let Some(eq_pos) = result[start..].find('=') else {
-                break;
-            };
-            let quote_start = start + eq_pos + 1;
-            let quote = result.as_bytes().get(quote_start).copied();
-            let Some(quote) = quote else { break };
-            if quote != b'"' && quote != b'\'' {
-                break;
-            }
-            let next = result[quote_start + 1..]
-                .find(quote as char)
-                .map(|idx| quote_start + 2 + idx);
-            let Some(end) = next else { break };
-
-            result.replace_range(start..end, "");
-        }
-    }
-}
-
-fn replace_ascii_case_insensitive_into(
-    input: &str,
-    needle: &str,
-    replacement: &str,
-    out: &mut String,
-) {
-    // Reuse the buffer's existing capacity; output never exceeds input
-    // length here since both replacements are deletions.
-    out.clear();
-    if out.capacity() < input.len() {
-        out.reserve(input.len() - out.capacity());
-    }
-    let mut cursor = 0usize;
-    while let Some(idx) = find_ascii_case_insensitive(input, needle, cursor) {
-        out.push_str(&input[cursor..idx]);
-        out.push_str(replacement);
-        cursor = idx + needle.len();
-    }
-    out.push_str(&input[cursor..]);
-}
-
-fn find_ascii_case_insensitive(haystack: &str, needle: &str, from: usize) -> Option<usize> {
-    if needle.is_empty() || from >= haystack.len() {
-        return None;
-    }
-    let h = haystack.as_bytes();
-    let n = needle.as_bytes();
-    if n.len() > h.len().saturating_sub(from) {
-        return None;
-    }
-
-    for i in from..=h.len() - n.len() {
-        if h[i..i + n.len()]
-            .iter()
-            .zip(n.iter())
-            .all(|(a, b)| a.eq_ignore_ascii_case(b))
-        {
-            return Some(i);
-        }
-    }
-    None
-}
-
-/// Strip all HTML tags
+/// Remove every tag and keep the text.
+///
+/// The text of `<script>` and `<style>` is dropped with the tag; everything
+/// else keeps its words. The result is an HTML fragment, not plain text:
+/// `&`, `<`, `>` and both quote characters come back escaped, so it is safe
+/// to drop into text or into a quoted attribute. If you want the characters
+/// themselves, for a search index or a plain text mail part, decode the
+/// entities after this.
 #[must_use]
 pub fn strip_tags(s: &str) -> String {
-    let mut result = String::new();
-    let mut in_tag = false;
-    
-    for c in s.chars() {
-        match c {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => result.push(c),
-            _ => {}
-        }
-    }
-    
-    result
+    static TEXT_ONLY: OnceLock<Builder<'static>> = OnceLock::new();
+    let cleaned = TEXT_ONLY.get_or_init(Builder::empty).clean(s).to_string();
+
+    // ammonia escapes text for a text position, which leaves bare quotes.
+    // Escape those too so the result is also safe inside an attribute.
+    cleaned.replace('"', "&quot;").replace('\'', "&#x27;")
 }
 
 #[cfg(test)]
@@ -189,6 +115,7 @@ mod tests {
         let input = "<p>Hello</p><script>alert('xss')</script>";
         let sanitized = sanitize_html(input);
         assert!(!sanitized.contains("script"));
+        assert!(!sanitized.contains("alert"));
     }
 
     #[test]

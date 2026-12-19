@@ -3,20 +3,30 @@ name = "toxi-security"
 version = "4.0.0"
 edition = "2021"
 authors = ["Meshack Bahati Ouma <bahatikylemeshack@gmail.com>"]
-description = "Security utilities for Toxi (CSRF, XSS protection, encryption)"
+description = "Security primitives for Toxi: AEAD encryption, hashing, HMAC, CSPRNG tokens, HTML sanitizing"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toxi-rs/toxi-security"
 homepage = "https://rust-toxi.dev"
 documentation = "https://rust-toxi.dev/docs/toxi-security"
-keywords = ["security", "csrf", "xss", "encryption", "web"]
+keywords = ["security", "encryption", "hmac", "sanitize", "web"]
 categories = ["web-programming", "cryptography"]
 
 
 [dependencies]
 thiserror = "2.0"
-rand = "0.9"
+# unbiased: rand's default single-value sampler leaves a residual bias under
+# 2^-64. It costs nothing to remove, so remove it.
+rand = { version = "0.9", features = ["unbiased"] }
 base64 = "0.22"
 sha2 = "0.10"
 hmac = "0.12"
-aes-gcm = "0.10"
+aes-gcm = { version = "0.10", features = ["zeroize"] }
+# direct dep only so the AES key schedule is zeroized too; aes-gcm does not
+# forward the feature
+aes = { version = "0.8", features = ["zeroize"] }
+zeroize = "1.8"
 hex = "0.4"
+ammonia = "4"
+
+[dev-dependencies]
+base64 = "0.22"
