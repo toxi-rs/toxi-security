@@ -6,6 +6,13 @@ which remains the full documentation hub.
 
 ## 4.0.0 - 2026-12-20
 
+### Documentation
+
+- Every public item has a doctest. The suite had four, all in the crate root; it has 38, and each one runs the primitive it documents rather than describing it.
+- The README says, primitive by primitive, what it protects against and what it does not, because people build on these: GCM hides the plaintext and not its length, and a ciphertext moves anywhere unless `encrypt_with_aad` binds it; a digest is a fingerprint and authenticates nothing; HMAC proves the sender held the key and says nothing about freshness, so a timestamp goes inside the signed bytes; a sanitized fragment is safe HTML and is dangerous again in a `<script>` block or an unquoted attribute; `escape_html` is not idempotent. 106 lines to 385, every example compiled.
+- Documented where the randomness comes from and where the two sources differ. `random_bytes`, `random_hex`, `secure_token`, `random_alphanumeric` and `random_range` draw from `rand::rng()`, a ChaCha12 generator seeded from the OS and reseeded every 64 KiB, which is not reseeded on fork; `AesKey::generate`, `AesKey::generate_bytes` and every GCM nonce go straight to `OsRng`, which is. Also that `random_hex` and `random_bytes` count bytes while `random_alphanumeric` counts characters at about 5.95 bits each, and that only `secure_token` enforces a floor.
+- Documented what `AesKey::from_bytes` does not check. It refuses an all zero key and a wrong length and nothing else, so a passphrase padded to 32 characters is accepted and is worth the entropy of that passphrase.
+
 ### Security
 
 **The HTML sanitizer did not work and has been replaced.** If you rendered

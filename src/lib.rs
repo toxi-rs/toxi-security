@@ -53,9 +53,15 @@
 //! assert_eq!(safe, "<p>hi <b>there</b></p>");
 //! ```
 //!
-//! Longer, runnable versions of all four are in `examples/`.
+//! Longer, runnable versions of all four are in `examples/`, and the README
+//! says, primitive by primitive, what each one protects against and what it
+//! does not.
 
 #![forbid(unsafe_code)]
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeExamples;
 
 /// AES-256-GCM encryption and decryption
 pub mod crypto;

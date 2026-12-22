@@ -28,6 +28,17 @@ use std::sync::OnceLock;
 ///
 /// Escaping twice gives you visible `&amp;lt;`, so escape at the point of
 /// output and only there.
+///
+/// ```
+/// use toxi_security::escape_html;
+///
+/// assert_eq!(escape_html("<script>"), "&lt;script&gt;");
+/// assert_eq!(escape_html(r#""quoted""#), "&quot;quoted&quot;");
+/// assert_eq!(escape_html("a & b"), "a &amp; b");
+///
+/// // and it is not idempotent
+/// assert_eq!(escape_html(&escape_html("<a>")), "&amp;lt;a&amp;gt;");
+/// ```
 #[must_use]
 pub fn escape_html(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -70,6 +81,34 @@ pub fn escape_html(s: &str) -> String {
 /// This is deliberately not configurable. If you need a different allowlist,
 /// depend on `ammonia` directly and build one; wrapping it here would only
 /// add a second thing to keep correct.
+///
+/// ```
+/// use toxi_security::sanitize_html;
+///
+/// // formatting survives
+/// assert_eq!(sanitize_html("<p>hi <b>there</b></p>"), "<p>hi <b>there</b></p>");
+///
+/// // handlers do not, quoted or not
+/// assert_eq!(sanitize_html("<img src=x onerror=alert(1)>"), r#"<img src="x">"#);
+///
+/// // script and style lose their text with the tag
+/// assert_eq!(sanitize_html("a<script>alert(1)</script>b"), "ab");
+///
+/// // other disallowed tags are unwrapped and their text kept
+/// assert_eq!(sanitize_html("<iframe src=x>inner</iframe>"), "inner");
+///
+/// // a scripting URL is dropped, the link is not
+/// assert_eq!(
+///     sanitize_html(r#"<a href="javascript:alert(1)">x</a>"#),
+///     r#"<a rel="noopener noreferrer">x</a>"#
+/// );
+///
+/// // class, id and style are off the attribute list
+/// assert_eq!(
+///     sanitize_html(r#"<p class="x" id="y" style="color:red">p</p>"#),
+///     "<p>p</p>"
+/// );
+/// ```
 #[must_use]
 pub fn sanitize_html(s: &str) -> String {
     ammonia::clean(s)
@@ -83,6 +122,19 @@ pub fn sanitize_html(s: &str) -> String {
 /// to drop into text or into a quoted attribute. If you want the characters
 /// themselves, for a search index or a plain text mail part, decode the
 /// entities after this.
+///
+/// ```
+/// use toxi_security::strip_tags;
+///
+/// assert_eq!(strip_tags("<b>Bold</b> text"), "Bold text");
+/// assert_eq!(strip_tags("<script>alert(1)</script>hi"), "hi");
+///
+/// // entities, not characters
+/// assert_eq!(strip_tags("a &amp; b < c"), "a &amp; b &lt; c");
+///
+/// // nothing escapes out of a tag, however the quoting is arranged
+/// assert_eq!(strip_tags(r#"<b c=">" onerror="alert(1)" d=">"#), "");
+/// ```
 #[must_use]
 pub fn strip_tags(s: &str) -> String {
     static TEXT_ONLY: OnceLock<Builder<'static>> = OnceLock::new();
