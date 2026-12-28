@@ -1,13 +1,10 @@
 //! # Toxi Security
 //!
-//! Four things a web application needs and should not write itself:
-//! authenticated encryption, hashing and HMAC, random tokens, and HTML
-//! sanitizing.
+//! Security building blocks for web apps: AES-256-GCM encryption, SHA-2
+//! hashing, HMAC signatures, secure random tokens and HTML sanitizing.
 //!
-//! What this crate is **not**: it is not password hashing (use Argon2 or
-//! bcrypt through `toxi-auth`), not sessions or CSRF middleware (also
-//! `toxi-auth` and `toxi-middleware`), not a TLS stack, and not a key
-//! management system. It encrypts with a key you give it and stores nothing.
+//! Password hashing, sessions, CSRF and TLS are not here; see `toxi-auth`,
+//! `toxi-middleware` and your server.
 //!
 //! ## Signing a webhook
 //!
@@ -21,7 +18,7 @@
 //! assert!(verify_hmac_sha256(secret, body, &signature));
 //! ```
 //!
-//! Verify with [`verify_hmac_sha256`], never by comparing strings.
+//! Check signatures with [`verify_hmac_sha256`], not `==`.
 //!
 //! ## Encrypting a field
 //!
@@ -42,9 +39,10 @@
 //! use toxi_security::secure_token;
 //!
 //! let reset_token = secure_token(32);
+//! # let _ = reset_token;
 //! ```
 //!
-//! ## Rendering user HTML
+//! ## Showing user HTML
 //!
 //! ```
 //! use toxi_security::sanitize_html;
@@ -53,9 +51,8 @@
 //! assert_eq!(safe, "<p>hi <b>there</b></p>");
 //! ```
 //!
-//! Longer, runnable versions of all four are in `examples/`, and the README
-//! says, primitive by primitive, what each one protects against and what it
-//! does not.
+//! The README lists what each function is safe for, and `examples/` has
+//! runnable versions of each task.
 
 #![forbid(unsafe_code)]
 
