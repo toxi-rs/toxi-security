@@ -219,7 +219,7 @@ assert_eq!(sanitize_html(r#"<p class="x" style="color:red">p</p>"#), "<p>p</p>")
 
 ## Examples
 
-Runnable versions of the tasks above are in [`examples/`](examples):
+Runnable versions of the tasks above are in [`examples/`](https://github.com/toxi-rs/toxi-security/tree/main/examples):
 
 ```sh
 cargo run --example webhook_signature
