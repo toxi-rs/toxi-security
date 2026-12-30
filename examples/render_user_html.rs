@@ -1,6 +1,6 @@
 //! Putting user submitted content on a page.
 //!
-//! Run with: cargo run --example render_user_html
+//! Run with: cargo run --example render_user_html --features sanitize
 //!
 //! Three different jobs, three different functions. Picking the wrong one is
 //! the usual way an XSS gets shipped.

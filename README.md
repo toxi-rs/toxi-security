@@ -1,20 +1,28 @@
 # toxi-security
 
 Security building blocks for web apps: AES-256-GCM encryption, SHA-2
-hashing, HMAC signatures, secure random tokens and HTML sanitizing. Works
-on its own; nothing here depends on the rest of Toxi.
+hashing, HMAC signatures, secure random tokens, HTML escaping and an
+optional HTML sanitizer. Works on its own; nothing here depends on the rest
+of Toxi.
 
 ```toml
 [dependencies]
 toxi-security = "4"
+
+# with sanitize_html and strip_tags
+toxi-security = { version = "4", features = ["sanitize"] }
 ```
 
-No feature flags.
+| Feature | Adds |
+|---|---|
+| `sanitize` | `sanitize_html` and `strip_tags`, on [`ammonia`](https://docs.rs/ammonia). Off by default: ammonia's HTML parser is most of this crate's dependency tree |
+
+`escape_html` is always available.
 
 ## Quick start
 
 ```rust
-use toxi_security::{hmac_sha256, sanitize_html, secure_token, verify_hmac_sha256, AesKey};
+use toxi_security::{escape_html, hmac_sha256, secure_token, verify_hmac_sha256, AesKey};
 
 // encrypt and decrypt
 let key = AesKey::from_bytes(&[0x5a; 32])?;
@@ -29,8 +37,8 @@ assert!(verify_hmac_sha256(b"shared secret key", b"payload", &signature));
 let token = secure_token(32);
 assert!(!token.is_empty());
 
-// make user HTML safe to render
-assert_eq!(sanitize_html("<b>hi</b><script>x()</script>"), "<b>hi</b>");
+// a user string going into a page
+assert_eq!(escape_html("<b>hi</b>"), "&lt;b&gt;hi&lt;/b&gt;");
 # Ok::<(), toxi_security::SecurityError>(())
 ```
 
@@ -42,7 +50,8 @@ assert_eq!(sanitize_html("<b>hi</b><script>x()</script>"), "<b>hi</b>");
 | `sha256`, `sha512` | hex digests for fingerprints, cache keys and storing tokens |
 | `hmac_sha256`, `verify_hmac_sha256` | signing and verifying webhooks and other messages |
 | `secure_token`, `random_bytes`, `random_hex`, `random_alphanumeric`, `random_range` | tokens, ids and keys from a secure random source |
-| `sanitize_html`, `strip_tags`, `escape_html` | showing untrusted HTML or text safely |
+| `escape_html` | putting untrusted text into a page |
+| `sanitize_html`, `strip_tags` (`sanitize` feature) | showing untrusted HTML safely |
 
 Not included: password hashing (use Argon2 or bcrypt, for example through
 `toxi-auth`), sessions, CSRF (see `CsrfLayer` in `toxi-middleware`), TLS,
@@ -129,6 +138,8 @@ and the owner next to the hash, and delete the row once it is used.
 
 ### Show user HTML safely
 
+Needs the `sanitize` feature.
+
 ```rust
 use toxi_security::{escape_html, sanitize_html, strip_tags};
 
@@ -191,6 +202,7 @@ assert_eq!(escape_html("a <b> c"), "a &lt;b&gt; c");
 
 ### HTML
 
+- `sanitize_html` and `strip_tags` need the `sanitize` feature.
 - `sanitize_html` keeps common formatting tags, lists, tables, headings,
   links and images. It removes scripts, styles, comments, event handlers,
   `class`, `id`, `style`, and links with scripting schemes such as
@@ -225,7 +237,7 @@ Runnable versions of the tasks above are in [`examples/`](https://github.com/tox
 cargo run --example webhook_signature
 cargo run --example encrypt_db_field
 cargo run --example password_reset_token
-cargo run --example render_user_html
+cargo run --example render_user_html --features sanitize
 ```
 
 [Docs](https://rust-toxi.dev/docs/toxi-security) ·

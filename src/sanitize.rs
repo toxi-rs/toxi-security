@@ -1,6 +1,9 @@
 //! HTML sanitizing and escaping.
 //!
-//! [`sanitize_html`] and [`strip_tags`] run on [`ammonia`], which parses with
+//! [`escape_html`] is always here. `sanitize_html` and `strip_tags` need
+//! the `sanitize` feature, which pulls in ammonia and its HTML parser.
+//!
+//! They run on [`ammonia`](https://docs.rs/ammonia), which parses with
 //! html5ever, the same parser Servo uses. That matters more than the
 //! allowlist: a sanitizer that scans text with string matching sees a
 //! different document than the browser does when it reparses the output, and
@@ -10,7 +13,9 @@
 //! bypassable and, worse, could assemble a payload out of input that did not
 //! contain one. See the changelog.
 
+#[cfg(feature = "sanitize")]
 use ammonia::Builder;
+#[cfg(feature = "sanitize")]
 use std::sync::OnceLock;
 
 /// Escape the five HTML special characters.
@@ -109,6 +114,8 @@ pub fn escape_html(s: &str) -> String {
 ///     "<p>p</p>"
 /// );
 /// ```
+/// Needs the `sanitize` feature.
+#[cfg(feature = "sanitize")]
 #[must_use]
 pub fn sanitize_html(s: &str) -> String {
     ammonia::clean(s)
@@ -135,6 +142,8 @@ pub fn sanitize_html(s: &str) -> String {
 /// // nothing escapes out of a tag, however the quoting is arranged
 /// assert_eq!(strip_tags(r#"<b c=">" onerror="alert(1)" d=">"#), "");
 /// ```
+/// Needs the `sanitize` feature.
+#[cfg(feature = "sanitize")]
 #[must_use]
 pub fn strip_tags(s: &str) -> String {
     static TEXT_ONLY: OnceLock<Builder<'static>> = OnceLock::new();
@@ -156,12 +165,14 @@ mod tests {
         assert_eq!(escape_html("a & b"), "a &amp; b");
     }
 
+    #[cfg(feature = "sanitize")]
     #[test]
     fn test_strip_tags() {
         assert_eq!(strip_tags("<p>Hello</p>"), "Hello");
         assert_eq!(strip_tags("<b>Bold</b> text"), "Bold text");
     }
 
+    #[cfg(feature = "sanitize")]
     #[test]
     fn test_sanitize_html() {
         let input = "<p>Hello</p><script>alert('xss')</script>";
@@ -170,6 +181,7 @@ mod tests {
         assert!(!sanitized.contains("alert"));
     }
 
+    #[cfg(feature = "sanitize")]
     #[test]
     fn sanitize_handles_unicode_without_corruption() {
         let input = "Привет<script>alert(1)</script>世界";
@@ -177,6 +189,7 @@ mod tests {
         assert_eq!(sanitized, "Привет世界");
     }
 
+    #[cfg(feature = "sanitize")]
     #[test]
     fn sanitize_removes_case_insensitive_js_scheme() {
         let input = r#"<a href="JaVaScRiPt:alert(1)">x</a>"#;

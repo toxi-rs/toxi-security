@@ -15,5 +15,10 @@ jobs:
           channel: stable
       - name: Check all targets
         run: cargo check --all-targets
+      - name: Check without the sanitizer
+        run: cargo check --all-targets --no-default-features
       - name: Run tests
         run: cargo test
+      # the sanitizer, its XSS corpus and the README doctests
+      - name: Run tests with the sanitizer
+        run: cargo test --all-features

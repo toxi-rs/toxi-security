@@ -1,7 +1,8 @@
 //! # Toxi Security
 //!
 //! Security building blocks for web apps: AES-256-GCM encryption, SHA-2
-//! hashing, HMAC signatures, secure random tokens and HTML sanitizing.
+//! hashing, HMAC signatures, secure random tokens and HTML escaping. The
+//! HTML sanitizer is behind the `sanitize` feature.
 //!
 //! Password hashing, sessions, CSRF and TLS are not here; see `toxi-auth`,
 //! `toxi-middleware` and your server.
@@ -44,11 +45,15 @@
 //!
 //! ## Showing user HTML
 //!
+//! With `features = ["sanitize"]`:
+//!
 //! ```
+//! # #[cfg(feature = "sanitize")] {
 //! use toxi_security::sanitize_html;
 //!
 //! let safe = sanitize_html(r#"<p onclick="steal()">hi <b>there</b></p>"#);
 //! assert_eq!(safe, "<p>hi <b>there</b></p>");
+//! # }
 //! ```
 //!
 //! The README lists what each function is safe for, and `examples/` has
@@ -56,7 +61,8 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(doctest)]
+// the README shows the sanitizer, so it compiles with that feature on
+#[cfg(all(doctest, feature = "sanitize"))]
 #[doc = include_str!("../README.md")]
 pub struct ReadmeExamples;
 
@@ -80,8 +86,11 @@ pub use random::{
     random_alphanumeric, random_bytes, random_hex, random_range, secure_token, try_random_range,
     MIN_TOKEN_BYTES,
 };
-/// Re-export of [`sanitize_html`], [`escape_html`], [`strip_tags`]
-pub use sanitize::{escape_html, sanitize_html, strip_tags};
+/// Re-export of [`escape_html`]
+pub use sanitize::escape_html;
+/// Re-export of [`sanitize_html`] and [`strip_tags`]
+#[cfg(feature = "sanitize")]
+pub use sanitize::{sanitize_html, strip_tags};
 
 use thiserror::Error;
 

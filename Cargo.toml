@@ -4,7 +4,7 @@ version = "4.0.0"
 edition = "2021"
 rust-version = "1.89"
 authors = ["Meshack Bahati Ouma <bahatikylemeshack@gmail.com>"]
-description = "Security primitives for Toxi: AEAD encryption, hashing, HMAC, CSPRNG tokens, HTML sanitizing"
+description = "Security primitives for Toxi: AEAD encryption, hashing, HMAC, CSPRNG tokens, HTML escaping and optional sanitizing"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toxi-rs/toxi-security"
 homepage = "https://rust-toxi.dev"
@@ -37,10 +37,25 @@ aes-gcm = { version = "0.10", features = ["zeroize"] }
 aes = { version = "0.8", features = ["zeroize"] }
 zeroize = "1.8"
 hex = "0.4"
-ammonia = "4"
+# html5ever and friends, about 55 crates. Only sanitize_html and strip_tags
+# need it.
+ammonia = { version = "4", optional = true }
+
+[features]
+default = []
+# sanitize_html and strip_tags. escape_html is always there.
+sanitize = ["dep:ammonia"]
 
 [dev-dependencies]
 base64 = "0.22"
+
+[[example]]
+name = "render_user_html"
+required-features = ["sanitize"]
+
+[[test]]
+name = "xss"
+required-features = ["sanitize"]
 
 [package.metadata.docs.rs]
 all-features = true
