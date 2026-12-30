@@ -53,8 +53,7 @@ assert_eq!(escape_html("<b>hi</b>"), "&lt;b&gt;hi&lt;/b&gt;");
 | `escape_html` | putting untrusted text into a page |
 | `sanitize_html`, `strip_tags` (`sanitize` feature) | showing untrusted HTML safely |
 
-Not included: password hashing (use Argon2 or bcrypt, for example through
-`toxi-auth`), sessions, CSRF (see `CsrfLayer` in `toxi-middleware`), TLS,
+Not included: password hashing (use Argon2 through `toxi-auth`), sessions, CSRF (see `CsrfLayer` in `toxi-middleware`), TLS,
 and key storage.
 
 ## Common tasks

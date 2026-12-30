@@ -2,7 +2,7 @@
 //!
 //! These are plain hashes. **Do not hash passwords with them.** SHA-2 is
 //! built to be fast, which is the opposite of what a password needs. Use
-//! Argon2 or bcrypt, which `toxi-auth` already wires up.
+//! Argon2, which `toxi-auth` already wires up.
 
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256, Sha512};
