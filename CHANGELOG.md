@@ -6,9 +6,11 @@ which remains the full documentation hub.
 
 ## 4.0.0 - 2026-12-20
 
+The HTML sanitizer parses HTML the way a browser does and sits behind the `sanitize` feature, so the default build is lighter.
+
 ### Security
 
-- `sanitize_html` and `strip_tags` are rebuilt on [`ammonia`](https://docs.rs/ammonia), which parses HTML the way a browser does. The 3.x versions let many XSS payloads through; if you rendered user HTML with them, upgrade and treat stored output as untrusted.
+- `sanitize_html` and `strip_tags` are rebuilt on [`ammonia`](https://docs.rs/ammonia), which parses HTML the way a browser does. If you render user HTML with 3.x, upgrade.
 - `strip_tags` escapes its output and drops the contents of `<script>` and `<style>`, so the result is safe in page text and quoted attributes.
 - AES key material is wiped from memory when an `AesKey` is dropped.
 - `AesKey::from_bytes` refuses an all zero key.
